@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>LiveTrack - Rastreando Pedido</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.5.1/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+</head>
+<body>
+
+<h2>Rastreando Pedido: <span id="delivery-id">...</span></h2>
+<h4>Status: <span id="status">Conectando...</span></h4>
+
+<h3>Última Localização Recebida:</h3>
+<pre id="location-data">(Aguardando primeira atualização...)</pre>
+
+<script type="text/javascript">
+    // Pega o ID da entrega da URL (ex: ?id=123)
+    const params = new URLSearchParams(window.location.search);
+    const DELIVERY_ID = params.get('id') || 'default-id'; // Pega o ?id= ou usa 'default-id'
+    document.getElementById('delivery-id').innerText = DELIVERY_ID;
+
+    // 1. Cria a conexão com o endpoint do Spring
+    var socket = new SockJS('/ws-tracker');
+    var stompClient = Stomp.over(socket);
+
+    // 2. Tenta se conectar
+    stompClient.connect({}, function(frame) {
+        console.log('Conectado: ' + frame);
+        document.getElementById('status').innerText = 'Conectado!';
+
+        // 3. Se inscreve no TÓPICO específico desta entrega
+        // Este nome DEVE ser igual ao que o Controller está enviando
+        var topic = '/topic/delivery/' + DELIVERY_ID;
+
+        stompClient.subscribe(topic, function(message) {
+            // 4. Esta função é chamada toda vez que uma nova localização chega
+            var location = JSON.parse(message.body);
+            console.log("Nova localização recebida:", location);
+
+            var formattedLocation =
+                "Latitude: " + location.latitude + "\n" +
+                "Longitude: " + location.longitude;
+
+            document.getElementById('location-data').innerText = formattedLocation;
+        });
+
+    }, function(error) {
+        document.getElementById('status').innerText = 'Erro de conexão. Veja o console.';
+        console.error("Erro de conexão: ", error);
+    });
+</script>
+</body>
+</html>
